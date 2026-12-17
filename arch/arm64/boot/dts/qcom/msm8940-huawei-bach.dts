@@ -139,13 +139,15 @@
 			color = <LED_COLOR_ID_RED>;
 			function = LED_FUNCTION_STATUS;
 			gpios = <&tlmm 128 GPIO_ACTIVE_HIGH>;
+			/* as Android: red while charging, green when full */
+			linux,default-trigger = "qcom-battery-charging";
 		};
 
 		led-1 {
 			color = <LED_COLOR_ID_GREEN>;
 			function = LED_FUNCTION_STATUS;
 			gpios = <&tlmm 125 GPIO_ACTIVE_HIGH>;
-			linux,default-trigger = "heartbeat";
+			linux,default-trigger = "qcom-battery-full";
 		};
 	};
 
@@ -744,3 +746,9 @@
 		reg = <0x0b011008 0x4>;
 	};
 };
+
+/*
+ * BLSP1 QUP4 (0x78b8000, gpio14/15) carries the sensors (persist sns.reg:
+ * accelerometer at 0x18/0x4c/0x68, irq gpio42) but belongs to the ADSP:
+ * enabling it here hangs the SoC at probe (xPU). Sensors go via ADSP SMGR.
+ */
