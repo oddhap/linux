@@ -78,6 +78,17 @@ static int qcom_pon_probe(struct platform_device *pdev)
 			dev_err(&pdev->dev, "can't register reboot mode\n");
 			return error;
 		}
+
+		/*
+		 * The reason survives resets and the reboot-mode core never
+		 * writes a zero magic, so a "reboot recovery" would stick for
+		 * every following boot (seen with the Huawei MSM8940 bootloader,
+		 * which does not clear it). The bootloader has read it by now:
+		 * clear it, so a plain reboot is a normal boot again.
+		 */
+		regmap_update_bits(pon->regmap,
+				   pon->baseaddr + PON_SOFT_RB_SPARE,
+				   GENMASK(7, pon->reason_shift), 0);
 	}
 
 	platform_set_drvdata(pdev, pon);
