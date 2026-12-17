@@ -406,6 +406,9 @@ static int cyttsp5_setup_input_device(struct device *dev)
 	input_set_abs_params(ts->input, ABS_MT_POSITION_Y, 0, max_y, 0, 0);
 	input_set_abs_params(ts->input, ABS_MT_PRESSURE, 0, max_p, 0, 0);
 
+	/* Needs the axis limits set above */
+	touchscreen_parse_properties(ts->input, true, &ts->prop);
+
 	input_set_abs_params(ts->input, ABS_MT_TOUCH_MAJOR, 0, MAX_AREA, 0, 0);
 	input_set_abs_params(ts->input, ABS_MT_TOUCH_MINOR, 0, MAX_AREA, 0, 0);
 
@@ -978,8 +981,6 @@ static struct cyttsp5 *cyttsp5_probe(struct device *dev, int irq, const char *na
 		dev_err(ts->dev, "Error while parsing dts %d\n", error);
 		return ERR_PTR(error);
 	}
-
-	touchscreen_parse_properties(ts->input, true, &ts->prop);
 
 	__set_bit(EV_KEY, ts->input->evbit);
 	for (i = 0; i < si->num_btns; i++)
