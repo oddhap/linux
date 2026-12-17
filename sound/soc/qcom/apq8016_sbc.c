@@ -34,6 +34,8 @@ struct apq8016_sbc_data {
 
 #define MIC_CTRL_TER_WS_SLAVE_SEL	BIT(21)
 #define MIC_CTRL_QUA_WS_SLAVE_SEL_10	BIT(17)
+/* msm8952 downstream also sets this for QUAT on the secondary TLMM lines */
+#define MIC_CTRL_QUA_TLMM_EN		BIT(25)
 #define MIC_CTRL_TLMM_SCLK_EN		BIT(1)
 #define	SPKR_CTL_PRI_WS_SLAVE_SEL_11	(BIT(17) | BIT(16))
 #define SPKR_CTL_TLMM_MCLK_EN		BIT(1)
@@ -75,7 +77,7 @@ static int apq8016_dai_init(struct snd_soc_pcm_runtime *rtd, int mi2s)
 	case MI2S_QUATERNARY:
 		/* Configure the Quat MI2S to TLMM */
 		writel(readl(pdata->mic_iomux) | MIC_CTRL_QUA_WS_SLAVE_SEL_10 |
-			MIC_CTRL_TLMM_SCLK_EN,
+			MIC_CTRL_QUA_TLMM_EN | MIC_CTRL_TLMM_SCLK_EN,
 			pdata->mic_iomux);
 		break;
 	case MI2S_SECONDARY:

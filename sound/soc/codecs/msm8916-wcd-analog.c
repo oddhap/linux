@@ -1130,6 +1130,26 @@ static int pm8916_wcd_analog_set_jack(struct snd_soc_component *component,
 
 	wcd->jack = jack;
 
+	/*
+	 * The switch interrupt can fire before the card hands us the jack
+	 * (e.g. a headphone plugged in at boot); that report is dropped and
+	 * detection is left waiting for removal. Re-arm insertion detection
+	 * now: toggling L_DET_EN makes the comparator re-evaluate and raise
+	 * the switch interrupt again if a plug is present.
+	 */
+	if (!wcd->jack_gpio.report && jack) {
+		wcd->detect_accessory_type = true;
+		wcd->mbhc_btn0_released = false;
+		snd_soc_component_update_bits(component, CDC_A_MBHC_DET_CTL_1,
+				CDC_A_MBHC_DET_CTL_L_DET_EN |
+				CDC_A_MBHC_DET_CTL_MECH_DET_TYPE_MASK,
+				CDC_A_MBHC_DET_CTL_MECH_DET_TYPE_INSERTION);
+		usleep_range(1000, 1100);
+		snd_soc_component_update_bits(component, CDC_A_MBHC_DET_CTL_1,
+				CDC_A_MBHC_DET_CTL_L_DET_EN,
+				CDC_A_MBHC_DET_CTL_L_DET_EN);
+	}
+
 	return 0;
 }
 
