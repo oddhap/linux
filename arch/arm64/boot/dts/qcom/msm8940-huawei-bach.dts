@@ -1,0 +1,746 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Huawei MediaPad M3 Lite 10 (BAH-W09, "bach")
+ *
+ * Based on msm8917-huawei-agassi.dts, msm8940-xiaomi-santoni.dts and the
+ * downstream 4.9 device tree.
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/arm/qcom,ids.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/linux-event-codes.h>
+#include <dt-bindings/leds/common.h>
+#include "msm8940.dtsi"
+#include "pm8937.dtsi"
+#include "pmi8950.dtsi"
+#include "msm8937-qdsp6.dtsi"
+
+/delete-node/ &qseecom_mem;
+
+/ {
+	model = "Huawei MediaPad M3 Lite 10 (bach)";
+	compatible = "huawei,bach", "qcom,msm8940";
+	chassis-type = "tablet";
+
+	qcom,msm-id = <QCOM_ID_MSM8940 0x0>;
+	qcom,board-id = <8037 0>;
+	qcom,pmic-id = <0x10019 0x020011 0x0 0x0>;
+
+	aliases {
+		mmc0 = &sdhc_1;
+		mmc1 = &sdhc_2;
+	};
+
+	/* HB26A5I0EBC, 6500 mAh. Float voltage as LineageOS (4.35 V); charge
+	 * current kept at 1 A, half of what the downstream kernel allows.
+	 */
+	battery: battery {
+		compatible = "simple-battery";
+		charge-full-design-microamp-hours = <6500000>;
+		constant-charge-current-max-microamp = <1000000>;
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4350000>;
+	};
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+	};
+
+	/delete-node/ memory@80000000;
+
+	/* 3 GiB, 0x20000000-0xdfffffff. The bootloader overwrites this. */
+	memory@20000000 {
+		device_type = "memory";
+		reg = <0x0 0x20000000 0x0 0xc0000000>;
+	};
+
+	reserved-memory {
+		/delete-node/ rmtfs@92100000;
+
+		other_ext_mem: reserved@85b00000 {
+			reg = <0x0 0x85b00000 0x0 0x800000>;
+			no-map;
+		};
+
+		/*
+		 * Modem (unused, Wi-Fi-only) and ADSP firmware windows, as laid
+		 * out by the vendor kernel. Protected by TZ once firmware has
+		 * been loaded, so never map.
+		 */
+		pil_mem: reserved@86800000 {
+			reg = <0x0 0x86800000 0x0 0x6a00000>;
+			no-map;
+		};
+
+		/delete-node/ adsp;
+		adsp_mem: adsp@8d200000 {
+			reg = <0x0 0x8d200000 0x0 0x1500000>;
+			no-map;
+		};
+
+		/delete-node/ wcnss;
+		wcnss_mem: wcnss@8e700000 {
+			reg = <0x0 0x8e700000 0x0 0x700000>;
+			no-map;
+		};
+
+		framebuffer_mem: memory@90000000 {
+			reg = <0x0 0x90000000 0x0 0x1400000>;
+			no-map;
+		};
+
+		hwlog_tz_mem: reserved@92200000 {
+			reg = <0x0 0x92200000 0x0 0x100000>;
+			no-map;
+		};
+
+		tzapp_mem: reserved@92300000 {
+			reg = <0x0 0x92300000 0x0 0x1900000>;
+			no-map;
+		};
+
+		trace_mem: reserved@93c00000 {
+			reg = <0x0 0x93c00000 0x0 0x100000>;
+			no-map;
+		};
+
+		ramoops@b0000000 {
+			compatible = "ramoops";
+			reg = <0x0 0xb0000000 0x0 0x800000>;
+			record-size = <0x200000>;
+			console-size = <0x200000>;
+			pmsg-size = <0x200000>;
+		};
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+		pinctrl-0 = <&gpio_keys_default>;
+		pinctrl-names = "default";
+
+		key-volup {
+			label = "Volume Up";
+			linux,code = <KEY_VOLUMEUP>;
+			gpios = <&tlmm 91 GPIO_ACTIVE_LOW>;
+			debounce-interval = <15>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&gpio_leds_default>;
+		pinctrl-names = "default";
+
+		led-0 {
+			color = <LED_COLOR_ID_RED>;
+			function = LED_FUNCTION_STATUS;
+			gpios = <&tlmm 128 GPIO_ACTIVE_HIGH>;
+		};
+
+		led-1 {
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_STATUS;
+			gpios = <&tlmm 125 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+		};
+	};
+
+	ts_vci: regulator-ts-vci {
+		compatible = "regulator-fixed";
+		regulator-name = "ts-vci";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&tlmm 62 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <10000>;
+	};
+
+	ts_vddio: regulator-ts-vddio {
+		compatible = "regulator-fixed";
+		regulator-name = "ts-vddio";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&tlmm 17 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <10000>;
+	};
+
+	usb_vbus: extcon-usb-dummy {
+		compatible = "linux,extcon-usb-dummy";
+	};
+
+	vph_pwr: regulator-vph-pwr {
+		compatible = "regulator-fixed";
+		regulator-name = "vph_pwr";
+		regulator-min-microvolt = <3700000>;
+		regulator-max-microvolt = <3700000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+&soc {
+	blsp1_i2c1: i2c@78b5000 {
+		compatible = "qcom,i2c-qup-v2.2.1";
+		reg = <0x078b5000 0x600>;
+		interrupts = <GIC_SPI 95 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&gcc MSM8937_GCC_BLSP1_QUP1_I2C_APPS_CLK>,
+			 <&gcc GCC_BLSP1_AHB_CLK>;
+		clock-names = "core", "iface";
+		pinctrl-0 = <&blsp1_i2c1_default>;
+		pinctrl-names = "default";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		backlight: backlight@2c {
+			compatible = "ti,lp8556";
+			reg = <0x2c>;
+			bl-name = "lcd-backlight";
+			init-brt = /bits/ 8 <0x64>;
+			dev-ctrl = /bits/ 8 <0x87>;
+			power-supply = <&pm8937_l6>;
+
+			/* LED enable (0x16) is outside the driver's EPROM range. */
+			rom-a0h {
+				rom-addr = /bits/ 8 <0xa0>;
+				rom-val = /bits/ 8 <0xff>;
+			};
+
+			rom-a1h {
+				rom-addr = /bits/ 8 <0xa1>;
+				rom-val = /bits/ 8 <0x3f>;
+			};
+
+			rom-a5h {
+				rom-addr = /bits/ 8 <0xa5>;
+				rom-val = /bits/ 8 <0x2b>;
+			};
+
+			rom-a6h {
+				rom-addr = /bits/ 8 <0xa6>;
+				rom-val = /bits/ 8 <0x40>;
+			};
+		};
+	};
+};
+
+&apps_iommu {
+	/*
+	 * 7.3 msm8937.dtsi marks the venus context (commented VENUS_NS) as
+	 * secure; the secure page-table SCM init then fails (-22) after kexec
+	 * from Android and takes the whole IOMMU, and with it the display,
+	 * down. Keep it non-secure as in 6.18.
+	 */
+	iommu-ctx@16000 {
+		compatible = "qcom,msm-iommu-v1-ns";
+	};
+};
+
+&adsp {
+	status = "okay";
+};
+
+&apr {
+	status = "okay";
+};
+
+&q6afedai {
+	dai@22 {
+		reg = <QUATERNARY_MI2S_RX>;
+		qcom,sd-lines = <0>;
+	};
+};
+
+&lpass_codec {
+	status = "okay";
+};
+
+&sound {
+	model = "huawei-bach";
+	widgets = "Headphone", "Headphones";
+	audio-routing =
+		"Headphones", "HPHL",
+		"Headphones", "HPHR",
+		"AMIC1", "MIC BIAS External1",
+		"AMIC2", "MIC BIAS Internal2",
+		"AMIC3", "MIC BIAS External1",
+		"MM_DL1", "MultiMedia1 Playback",
+		"MM_DL3", "MultiMedia3 Playback",
+		"MM_DL4", "MultiMedia4 Playback",
+		"MultiMedia2 Capture", "MM_UL2";
+	status = "okay";
+
+	quinary-mi2s-dai-link {
+		link-name = "Quinary MI2S";
+
+		cpu {
+			sound-dai = <&q6afedai QUINARY_MI2S_RX>;
+		};
+
+		platform {
+			sound-dai = <&q6routing>;
+		};
+
+		codec {
+			sound-dai = <&speaker_amp1>, <&speaker_amp2>;
+		};
+	};
+
+	quaternary-mi2s-dai-link {
+		link-name = "Quaternary MI2S";
+
+		cpu {
+			sound-dai = <&q6afedai QUATERNARY_MI2S_RX>;
+		};
+
+		platform {
+			sound-dai = <&q6routing>;
+		};
+
+		codec {
+			sound-dai = <&speaker_amp3>, <&speaker_amp4>;
+		};
+	};
+
+	/* Wi-Fi-only tablet: no voice path */
+	/delete-node/ voicemmode1-dai-link;
+};
+
+&wcd_codec {
+	qcom,micbias1-ext-cap;
+	/* downstream: qcom,msm-mbhc-hphl-swh = <1>, qcom,msm-mbhc-gnd-swh = <1> */
+	qcom,hphl-jack-type-normally-open;
+	qcom,gnd-jack-type-normally-open;
+	vdd-cdc-io-supply = <&pm8937_l5>;
+	vdd-cdc-tx-rx-cx-supply = <&pm8937_s4>;
+	vdd-micbias-supply = <&pm8937_l13>;
+	status = "okay";
+};
+
+/*
+ * Four TAS2560 speaker amps (positions confirmed by ear, landscape):
+ * QUIN MI2S: 0x4c left top, 0x4e right top; QUAT MI2S: 0x4d left bottom,
+ * 0x4f right bottom.
+ */
+&blsp1_i2c2 {
+	status = "okay";
+
+	speaker_amp1: audio-codec@4c {
+		compatible = "ti,tas2560";
+		reg = <0x4c>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "Left Top";
+		vdd-supply = <&pm8937_l6>;
+		reset-gpios = <&tlmm 19 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&quin_mi2s_default>;
+		pinctrl-names = "default";
+	};
+
+	speaker_amp2: audio-codec@4e {
+		compatible = "ti,tas2560";
+		reg = <0x4e>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "Right Top";
+		vdd-supply = <&pm8937_l6>;
+		reset-gpios = <&tlmm 19 GPIO_ACTIVE_LOW>;
+		ti,right-channel;
+	};
+
+	speaker_amp3: audio-codec@4d {
+		compatible = "ti,tas2560";
+		reg = <0x4d>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "Left Bottom";
+		vdd-supply = <&pm8937_l6>;
+		reset-gpios = <&tlmm 19 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&quat_mi2s_default>;
+		pinctrl-names = "default";
+	};
+
+	speaker_amp4: audio-codec@4f {
+		compatible = "ti,tas2560";
+		reg = <0x4f>;
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "Right Bottom";
+		vdd-supply = <&pm8937_l6>;
+		reset-gpios = <&tlmm 19 GPIO_ACTIVE_LOW>;
+		ti,right-channel;
+	};
+};
+
+&blsp1_i2c3 {
+	status = "okay";
+
+	touchscreen@24 {
+		compatible = "cypress,tt21000";
+		reg = <0x24>;
+		reset-gpios = <&tlmm 64 GPIO_ACTIVE_LOW>;
+		interrupts-extended = <&tlmm 65 IRQ_TYPE_EDGE_FALLING>;
+		pinctrl-0 = <&ts_default>;
+		pinctrl-names = "default";
+		/* The controller is mounted in landscape, 1920x1200 */
+		touchscreen-inverted-y;
+		touchscreen-swapped-x-y;
+		vdd-supply = <&ts_vci>;
+		vddio-supply = <&ts_vddio>;
+	};
+};
+
+/* BLSP2 (fingerprint SPI) belongs to TZ, register access hangs the bus */
+&blsp2_dma {
+	status = "disabled";
+};
+
+/*
+ * Adreno 505. After kexec from 4.9 the GPU SMMU is left halted by KGSL
+ * (MICRO_MMU_CTRL); arm-smmu-qcom releases it on reset. No zap shader on
+ * bach (Android does not use one either).
+ */
+&gpu {
+	status = "okay";
+};
+
+&mdss {
+	status = "okay";
+};
+
+&mdss_dsi0 {
+	vdda-supply = <&pm8937_l2>;
+	vddio-supply = <&pm8937_l6>;
+	pinctrl-0 = <&mdss_dsi_default>;
+	pinctrl-1 = <&mdss_dsi_sleep>;
+	pinctrl-names = "default", "sleep";
+	status = "okay";
+
+	panel@0 {
+		compatible = "huawei,bach-nt51021";
+		reg = <0>;
+		backlight = <&backlight>;
+		vdd-supply = <&pm8937_l10>;
+		vddio-supply = <&pm8937_l6>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1 2 3>;
+	remote-endpoint = <&panel_in>;
+};
+
+&mdss_dsi0_phy {
+	vddio-supply = <&pm8937_l6>;
+	qcom,dsi-phy-regulator-ldo-mode;
+	status = "okay";
+};
+
+&pmi8950_fg {
+	monitored-battery = <&battery>;
+	power-supplies = <&pmi8950_smbcharger>;
+	status = "okay";
+};
+
+&pmi8950_smbcharger {
+	monitored-battery = <&battery>;
+	status = "okay";
+};
+
+&pm8937_resin {
+	linux,code = <KEY_VOLUMEDOWN>;
+	status = "okay";
+};
+
+&pm8937_spmi_regulators {
+	/* PM8937 S5 + S6 = VDD_APC supply */
+	pm8937_s5: s5 {
+		regulator-min-microvolt = <1050000>;
+		regulator-max-microvolt = <1350000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+&rpm {
+	smd-edge {
+		/*
+		 * The apcs1 syscon regmap grabs the CPU PLL as a register clock
+		 * and kills the SoC; the apcs1 mailbox depends on gcc/rpmcc and
+		 * would make a probe cycle. Use a clockless view of the register.
+		 */
+		qcom,ipc = <&rpm_ipc 0 0>;
+	};
+};
+
+&rpm_requests {
+	regulators-0 {
+		compatible = "qcom,rpm-pm8937-regulators";
+
+		vdd_s1-supply = <&vph_pwr>;
+		vdd_s2-supply = <&vph_pwr>;
+		vdd_s3-supply = <&vph_pwr>;
+		vdd_s4-supply = <&vph_pwr>;
+		vdd_l1_l19-supply = <&pm8937_s3>;
+		vdd_l2_l23-supply = <&pm8937_s3>;
+		vdd_l3-supply = <&pm8937_s3>;
+		vdd_l4_l5_l6_l7_l16-supply = <&pm8937_s4>;
+		vdd_l8_l11_l12_l17_l22-supply = <&vph_pwr>;
+		vdd_l9_l10_l13_l14_l15_l18-supply = <&vph_pwr>;
+
+		pm8937_s1: s1 {
+			regulator-min-microvolt = <1000000>;
+			regulator-max-microvolt = <1225000>;
+		};
+
+		pm8937_s3: s3 {
+			regulator-min-microvolt = <1300000>;
+			regulator-max-microvolt = <1300000>;
+		};
+
+		pm8937_s4: s4 {
+			regulator-min-microvolt = <2050000>;
+			regulator-max-microvolt = <2050000>;
+		};
+
+		pm8937_l2: l2 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1200000>;
+		};
+
+		pm8937_l5: l5 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-always-on;
+		};
+
+		pm8937_l6: l6 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-always-on;
+		};
+
+		pm8937_l7: l7 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		pm8937_l8: l8 {
+			regulator-min-microvolt = <2850000>;
+			regulator-max-microvolt = <2900000>;
+		};
+
+		pm8937_l9: l9 {
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3300000>;
+		};
+
+		pm8937_l10: l10 {
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <3000000>;
+			regulator-always-on;
+		};
+
+		pm8937_l11: l11 {
+			regulator-min-microvolt = <2950000>;
+			regulator-max-microvolt = <2950000>;
+			regulator-allow-set-load;
+			regulator-system-load = <200000>;
+		};
+
+		pm8937_l12: l12 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <2950000>;
+		};
+
+		pm8937_l13: l13 {
+			regulator-min-microvolt = <3075000>;
+			regulator-max-microvolt = <3075000>;
+		};
+
+		pm8937_l14: l14 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <3300000>;
+		};
+
+		pm8937_l15: l15 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <3300000>;
+		};
+
+		pm8937_l16: l16 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		pm8937_l17: l17 {
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <2900000>;
+		};
+
+		pm8937_l19: l19 {
+			regulator-min-microvolt = <1225000>;
+			regulator-max-microvolt = <1350000>;
+		};
+
+		pm8937_l22: l22 {
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <2800000>;
+		};
+
+		pm8937_l23: l23 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1200000>;
+		};
+	};
+};
+
+&sdhc_1 {
+	/* Data passes through the ICE block (in bypass); it needs its clock. */
+	clocks = <&gcc GCC_SDCC1_AHB_CLK>,
+		 <&gcc GCC_SDCC1_APPS_CLK>,
+		 <&rpmcc RPM_SMD_XO_CLK_SRC>,
+		 <&gcc GCC_SDCC1_ICE_CORE_CLK>;
+	clock-names = "iface", "core", "xo", "cal";
+	assigned-clocks = <&gcc SDCC1_ICE_CORE_CLK_SRC>;
+	assigned-clock-rates = <200000000>;
+	vmmc-supply = <&pm8937_l8>;
+	vqmmc-supply = <&pm8937_l5>;
+	status = "okay";
+};
+
+&sdhc_2 {
+	cd-gpios = <&tlmm 67 GPIO_ACTIVE_LOW>;
+	vmmc-supply = <&pm8937_l11>;
+	vqmmc-supply = <&pm8937_l12>;
+	pinctrl-0 = <&sdc2_default &sdc2_cd_default>;
+	pinctrl-1 = <&sdc2_sleep &sdc2_cd_default>;
+	pinctrl-names = "default", "sleep";
+	status = "okay";
+};
+
+&sleep_clk {
+	clock-frequency = <32768>;
+};
+
+&tlmm {
+
+	/* 20-23: fingerprint SPI, owned by TZ. Touching them resets the SoC. */
+	gpio-reserved-ranges = <0 2>, <20 4>;
+
+	blsp1_i2c1_default: blsp1-i2c1-default-state {
+		pins = "gpio2", "gpio3";
+		function = "blsp_i2c1";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	gpio_keys_default: gpio-keys-default-state {
+		pins = "gpio91";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	gpio_leds_default: gpio-leds-default-state {
+		pins = "gpio125", "gpio128";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	mdss_dsi_default: mdss-dsi-default-state {
+		pins = "gpio98", "gpio99";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+		output-high;
+	};
+
+	mdss_dsi_sleep: mdss-dsi-sleep-state {
+		pins = "gpio98", "gpio99";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+	};
+
+	sdc2_cd_default: sdc2-cd-default-state {
+		pins = "gpio67";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	ts_default: ts-default-state {
+		pins = "gpio64", "gpio65";
+		function = "gpio";
+		drive-strength = <6>;
+		bias-disable;
+	};
+	quin_mi2s_default: quin-mi2s-default-state {
+		data-clk-pins {
+			pins = "gpio85", "gpio86", "gpio88";
+			function = "pri_mi2s";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		ws-pins {
+			pins = "gpio87";
+			function = "pri_mi2s_ws";
+			drive-strength = <8>;
+			bias-disable;
+		};
+	};
+
+	quat_mi2s_default: quat-mi2s-default-state {
+		pins = "gpio12", "gpio13", "gpio94", "gpio95";
+		function = "sec_mi2s";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+};
+
+&usb {
+	dr_mode = "peripheral";
+	extcon = <&usb_vbus>;
+	status = "okay";
+};
+
+&usb_hs_phy {
+	vdd-supply = <&pm8937_l2>;
+	vdda1p8-supply = <&pm8937_l7>;
+	vdda3p3-supply = <&pm8937_l13>;
+	status = "okay";
+};
+
+&wcnss {
+	vddpx-supply = <&pm8937_l5>;
+	status = "okay";
+};
+
+&wcnss_iris {
+	compatible = "qcom,wcn3660b";
+	vddxo-supply = <&pm8937_l7>;
+	vddrfa-supply = <&pm8937_l19>;
+	vddpa-supply = <&pm8937_l9>;
+	vdddig-supply = <&pm8937_l5>;
+};
+
+&xo_board {
+	clock-frequency = <19200000>;
+};
+
+&soc {
+	rpm_ipc: syscon@b011008 {
+		compatible = "syscon";
+		reg = <0x0b011008 0x4>;
+	};
+};
