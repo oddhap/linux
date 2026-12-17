@@ -642,7 +642,31 @@ static const struct arm_smmu_impl sdm845_smmu_500_impl = {
 #endif
 };
 
+/*
+ * KGSL halts the GPU SMMU from the CP command stream, through the
+ * implementation-defined MICRO_MMU_CTRL register, around every page-table
+ * switch. The register is retained over GDSC power collapse, so a kexec
+ * from an Android kernel can hand over a halted SMMU: every GPU transaction
+ * then stalls without a fault and the CP never fetches its ringbuffer.
+ * Release the halt on reset.
+ */
+#define QCOM_MICRO_MMU_CTRL		0x6000
+#define QCOM_MICRO_MMU_CTRL_HALT	BIT(2)
+
+static int qcom_adreno_smmuv2_reset(struct arm_smmu_device *smmu)
+{
+	u32 v = readl_relaxed(smmu->base + QCOM_MICRO_MMU_CTRL);
+
+	if (v & QCOM_MICRO_MMU_CTRL_HALT) {
+		dev_info(smmu->dev, "releasing SMMU halt left by previous kernel\n");
+		writel_relaxed(v & ~QCOM_MICRO_MMU_CTRL_HALT,
+			       smmu->base + QCOM_MICRO_MMU_CTRL);
+	}
+	return 0;
+}
+
 static const struct arm_smmu_impl qcom_adreno_smmu_v2_impl = {
+	.reset = qcom_adreno_smmuv2_reset,
 	.init_context = qcom_adreno_smmu_init_context,
 	.cfg_probe = qcom_adreno_smmuv2_cfg_probe,
 	.def_domain_type = qcom_smmu_def_domain_type,
