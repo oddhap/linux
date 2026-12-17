@@ -40,6 +40,8 @@
 		compatible = "simple-battery";
 		charge-full-design-microamp-hours = <6500000>;
 		constant-charge-current-max-microamp = <1000000>;
+		/* as the vendor kernel (qcom,iterm-ma = 150) */
+		charge-term-current-microamp = <150000>;
 		voltage-min-design-microvolt = <3400000>;
 		voltage-max-design-microvolt = <4350000>;
 	};
@@ -141,6 +143,8 @@
 			gpios = <&tlmm 128 GPIO_ACTIVE_HIGH>;
 			/* as Android: red while charging, green when full */
 			linux,default-trigger = "qcom-battery-charging";
+			/* keep showing the charge state while suspended, as Android */
+			retain-state-suspended;
 		};
 
 		led-1 {
@@ -148,6 +152,7 @@
 			function = LED_FUNCTION_STATUS;
 			gpios = <&tlmm 125 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "qcom-battery-full";
+			retain-state-suspended;
 		};
 	};
 
