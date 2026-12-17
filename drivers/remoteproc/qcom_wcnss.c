@@ -157,6 +157,10 @@ static int wcnss_load(struct rproc *rproc, const struct firmware *fw)
 	struct qcom_wcnss *wcnss = rproc->priv;
 	int ret;
 
+	/* kexec: the previous kernel left the core running */
+	dev_info(wcnss->dev, "kexec: PAS shutdown: %d\n",
+		 qcom_pas_shutdown(WCNSS_PAS_ID));
+
 	ret = qcom_mdt_load(wcnss->dev, fw, rproc->firmware, WCNSS_PAS_ID,
 			    (__force void *)wcnss->mem_region, wcnss->mem_phys,
 			    wcnss->mem_size, &wcnss->mem_reloc);

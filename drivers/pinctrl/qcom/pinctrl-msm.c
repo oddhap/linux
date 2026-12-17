@@ -1361,6 +1361,34 @@ static int msm_gpio_irq_set_vcpu_affinity(struct irq_data *d, void *vcpu_info)
 	return -EINVAL;
 }
 
+/* kexec: silence lines the previous kernel left enabled */
+static int msm_gpio_quiesce_stale(struct msm_pinctrl *pctrl)
+{
+	const struct msm_pingroup *g;
+	unsigned long flags;
+	int i, n = 0;
+	u32 val;
+
+	for (i = 0; i < pctrl->chip.ngpio; i++) {
+		g = &pctrl->soc->groups[i];
+		if (test_bit(i, pctrl->enabled_irqs) || g->intr_detection_width == 0 ||
+		    !gpiochip_line_is_valid(&pctrl->chip, i))
+			continue;
+		raw_spin_lock_irqsave(&pctrl->lock, flags);
+		val = msm_readl_intr_cfg(pctrl, g);
+		if (val & BIT(g->intr_enable_bit)) {
+			msm_writel_intr_cfg(val & ~BIT(g->intr_enable_bit), pctrl, g);
+			msm_ack_intr_status(pctrl, g);
+			n++;
+		}
+		raw_spin_unlock_irqrestore(&pctrl->lock, flags);
+		if (val & BIT(g->intr_enable_bit))
+			dev_info_ratelimited(pctrl->dev, "kexec: disabled stale irq on gpio%d\n", i);
+	}
+
+	return n;
+}
+
 static void msm_gpio_irq_handler(struct irq_desc *desc)
 {
 	struct gpio_chip *gc = irq_desc_get_handler_data(desc);
@@ -1387,8 +1415,11 @@ static void msm_gpio_irq_handler(struct irq_desc *desc)
 	}
 
 	/* No interrupts were flagged */
-	if (handled == 0)
-		handle_bad_irq(desc);
+	if (handled == 0) {
+		handled = msm_gpio_quiesce_stale(pctrl);
+		if (handled == 0)
+			handle_bad_irq(desc);
+	}
 
 	chained_irq_exit(chip, desc);
 }

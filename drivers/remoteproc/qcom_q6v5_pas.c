@@ -124,6 +124,7 @@ struct qcom_pas {
 
 	struct qcom_pas_context *pas_ctx;
 	struct qcom_pas_context *dtb_pas_ctx;
+	bool kexec_shutdown_done;
 };
 
 static void qcom_pas_segment_dump(struct rproc *rproc,
@@ -236,6 +237,13 @@ static int qcom_pas_load(struct rproc *rproc, const struct firmware *fw)
 
 	/* Store firmware handle to be used in qcom_pas_start() */
 	pas->firmware = fw;
+
+	/* kexec: the previous kernel may have left the core running */
+	if (!pas->kexec_shutdown_done) {
+		pas->kexec_shutdown_done = true;
+		dev_info(pas->dev, "kexec: PAS shutdown: %d\n",
+			 qcom_pas_shutdown(pas->pas_id));
+	}
 
 	if (pas->lite_pas_id)
 		qcom_pas_shutdown(pas->lite_pas_id);

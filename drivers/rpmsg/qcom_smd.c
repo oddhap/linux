@@ -4,6 +4,7 @@
  * Copyright (c) 2012-2013, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/delay.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
 #include <linux/mailbox_client.h>
@@ -828,6 +829,20 @@ static int qcom_smd_channel_open(struct qcom_smd_channel *channel,
 		return -ENOMEM;
 
 	qcom_smd_channel_set_callback(channel, cb);
+	/* kexec: remote still thinks the previous kernel's channel is open */
+	if (GET_RX_CHANNEL_INFO(channel, state) == SMD_CHANNEL_OPENED) {
+		dev_info(&channel->edge->dev, "kexec: closing stale channel %s\n", channel->name);
+		channel->state = SMD_CHANNEL_OPENED;
+		qcom_smd_channel_set_state(channel, SMD_CHANNEL_CLOSED);
+		for (ret = 0; ret < 100; ret++) {
+			if (GET_RX_CHANNEL_INFO(channel, state) != SMD_CHANNEL_OPENED)
+				break;
+			usleep_range(10000, 11000);
+		}
+		dev_info(&channel->edge->dev, "kexec: remote state %d after %d0 ms\n",
+			 GET_RX_CHANNEL_INFO(channel, state), ret);
+	}
+
 	qcom_smd_channel_set_state(channel, SMD_CHANNEL_OPENING);
 
 	/* Wait for remote to enter opening or opened */

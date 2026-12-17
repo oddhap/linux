@@ -107,12 +107,9 @@ static int btqcomsmd_close(struct hci_dev *hdev)
 
 static int btqcomsmd_setup(struct hci_dev *hdev)
 {
-	struct sk_buff *skb;
-
-	skb = __hci_cmd_sync(hdev, HCI_OP_RESET, 0, NULL, HCI_INIT_TIMEOUT);
-	if (IS_ERR(skb))
-		return PTR_ERR(skb);
-	kfree_skb(skb);
+	/* bach: the core sends its own HCI Reset right after setup; a second
+	 * back-to-back reset leaves the WCN3660B firmware unresponsive.
+	 */
 
 	/* Devices do not have persistent storage for BD address. Retrieve
 	 * it from the firmware node property.

@@ -2775,6 +2775,31 @@ static int sdhci_msm_probe(struct platform_device *pdev)
 		}
 	}
 
+	/* kexec: the previous kernel may have left the command queue engine on */
+	{
+		struct resource *r = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+
+		if (r && r->start == 0x07824900) {
+			void __iomem *cq = ioremap(0x07824e00, 0x200);
+			void __iomem *bcr = ioremap(0x01842000, 4);
+
+			if (cq) {
+				dev_info(&pdev->dev, "kexec: CQ_CFG %x, clearing\n", readl(cq + 8));
+				writel(0, cq + 8);
+				iounmap(cq);
+			}
+			if (bcr) {
+				writel(1, bcr);
+				readl(bcr);
+				usleep_range(200, 300);
+				writel(0, bcr);
+				readl(bcr);
+				usleep_range(200, 300);
+				iounmap(bcr);
+			}
+		}
+	}
+
 	/* Reset the vendor spec register to power on reset state */
 	writel_relaxed(CORE_VENDOR_SPEC_POR_VAL,
 			host->ioaddr + msm_offset->core_vendor_spec);

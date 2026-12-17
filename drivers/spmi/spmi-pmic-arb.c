@@ -723,6 +723,18 @@ static void cleanup_irq(struct spmi_pmic_arb_bus *bus, u16 apid, int id)
 	dev_err_ratelimited(&bus->spmic->dev, "%s apid=%d sid=0x%x per=0x%x irq=%d\n",
 			    __func__, apid, sid, per, id);
 	writel_relaxed(irq_mask, pmic_arb->ver_ops->irq_clear(bus, apid));
+	/*
+	 * kexec: left enabled by the previous kernel and nobody handles it
+	 * (yet). Disable only this interrupt in the PMIC peripheral; turning
+	 * off the whole APID in the arbiter would also drop interrupts on the
+	 * same peripheral that get a handler later (e.g. the WCD MBHC switch
+	 * interrupt after ins_rem_det1 fired during codec probe).
+	 */
+	if (pmic_arb_write_cmd(bus->spmic, SPMI_CMD_EXT_WRITEL, sid,
+			       (per << 8) + QPNPINT_REG_EN_CLR, &irq_mask, 1) ||
+	    pmic_arb_write_cmd(bus->spmic, SPMI_CMD_EXT_WRITEL, sid,
+			       (per << 8) + QPNPINT_REG_LATCHED_CLR, &irq_mask, 1))
+		writel_relaxed(0, pmic_arb->ver_ops->acc_enable(bus, apid));
 }
 
 static int periph_interrupt(struct spmi_pmic_arb_bus *bus, u16 apid)
@@ -783,8 +795,11 @@ static void pmic_arb_chained_irq(struct irq_desc *desc)
 			status &= ~BIT(id);
 			apid = id + i * 32;
 			if (apid < first || apid > last) {
-				WARN_ONCE(true, "spurious spmi irq received for apid=%d\n",
-					apid);
+				dev_err_ratelimited(&bus->spmic->dev,
+						    "spurious spmi irq received for apid=%d\n", apid);
+				/* kexec: left enabled by the previous kernel */
+				writel_relaxed(0xff, ver_ops->irq_clear(bus, apid));
+				writel(0, ver_ops->acc_enable(bus, apid));
 				continue;
 			}
 			enable = readl_relaxed(
