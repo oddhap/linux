@@ -1459,13 +1459,17 @@ static int smbchg_init(struct smbchg_chip *chip)
 
 	/*
 	 * Charger configuration, part 1:
-	 * - Set recharge voltage reading source to fuel gauge
-	 * - Set charge termination current reading source to fuel gauge
+	 * - Set recharge voltage reading source to the charger (analog)
+	 * - Set charge termination current reading source to the charger
+	 *
+	 * The fuel gauge sources need recharge/termination thresholds
+	 * programmed into the fuel gauge SRAM, which nothing does here: once
+	 * charging terminated it would never restart.
 	 */
 	ret = qcom_pmic_sec_masked_write(
 		chip->regmap, chip->base + SMBCHG_CHGR_CHGR_CFG1,
 		RECHG_THRESHOLD_SRC_BIT | TERM_I_SRC_BIT,
-		RCHG_SRC_FG | TERM_SRC_FG);
+		RCHG_SRC_ANA | TERM_SRC_ANA);
 	if (ret)
 		return ret;
 
@@ -1476,13 +1480,16 @@ static int smbchg_init(struct smbchg_chip *chip)
 	 * - Enable current termination
 	 * - Set pre to fast charging transition to automatic
 	 * - Set charge enable source to command
+	 * - Make the command bit active low, as smbchg_charging_enable()
+	 *   expects. The reset value is active high, so without this charging
+	 *   stays disabled unless an earlier (vendor) kernel set it.
 	 */
 	ret = qcom_pmic_sec_masked_write(
 		chip->regmap, chip->base + SMBCHG_CHGR_CHGR_CFG2,
 		CHARGER_INHIBIT_BIT | AUTO_RECHG_BIT | I_TERM_BIT |
-			P2F_CHG_TRAN_BIT | CHG_EN_SRC_BIT,
+			P2F_CHG_TRAN_BIT | CHG_EN_SRC_BIT | CHG_EN_POLARITY_BIT,
 		CHG_INHIBIT_EN | AUTO_RCHG_EN | CURRENT_TERM_EN |
-			PRE_FAST_AUTO | CHG_EN_SRC_CMD);
+			PRE_FAST_AUTO | CHG_EN_SRC_CMD | CHG_EN_POLARITY_BIT);
 	if (ret)
 		return ret;
 
