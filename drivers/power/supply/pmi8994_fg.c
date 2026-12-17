@@ -1080,6 +1080,13 @@ static int pmi8994_fg_probe(struct platform_device *pdev)
 				"Failed to register notifier: %d\n", ret);
 			return ret;
 		}
+
+		/*
+		 * The charger may have settled before the notifier existed:
+		 * take its current status now, so the status (and the
+		 * charging/full LED triggers) are right from the start.
+		 */
+		pmi8994_fg_notifier_call(&chip->nb, 0, chip->chg_psy);
 	}
 
 	return 0;
