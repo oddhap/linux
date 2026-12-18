@@ -757,3 +757,62 @@
  * accelerometer at 0x18/0x4c/0x68, irq gpio42) but belongs to the ADSP:
  * enabling it here hangs the SoC at probe (xPU). Sensors go via ADSP SMGR.
  */
+
+/*
+ * msm8937.dtsi only gives the big cluster (cpu@100-103) PSCI power domains;
+ * without them on cpu@0-3 psci-cpuidle does not register at all, the CPUs
+ * only WFI and s2idle never power the clusters down (~300 mA overnight).
+ * Same states for the little cluster.
+ */
+/ {
+	psci {
+		cluster_pd1: power-domain-cluster1 {
+			#power-domain-cells = <0>;
+			domain-idle-states = <&cluster_sleep_0>;
+		};
+
+		cpu_pd4: power-domain-cpu4 {
+			#power-domain-cells = <0>;
+			power-domains = <&cluster_pd1>;
+			domain-idle-states = <&cpu_sleep_0>;
+		};
+
+		cpu_pd5: power-domain-cpu5 {
+			#power-domain-cells = <0>;
+			power-domains = <&cluster_pd1>;
+			domain-idle-states = <&cpu_sleep_0>;
+		};
+
+		cpu_pd6: power-domain-cpu6 {
+			#power-domain-cells = <0>;
+			power-domains = <&cluster_pd1>;
+			domain-idle-states = <&cpu_sleep_0>;
+		};
+
+		cpu_pd7: power-domain-cpu7 {
+			#power-domain-cells = <0>;
+			power-domains = <&cluster_pd1>;
+			domain-idle-states = <&cpu_sleep_0>;
+		};
+	};
+};
+
+&cpu0 {
+	power-domains = <&cpu_pd4>;
+	power-domain-names = "psci";
+};
+
+&cpu1 {
+	power-domains = <&cpu_pd5>;
+	power-domain-names = "psci";
+};
+
+&cpu2 {
+	power-domains = <&cpu_pd6>;
+	power-domain-names = "psci";
+};
+
+&cpu3 {
+	power-domains = <&cpu_pd7>;
+	power-domain-names = "psci";
+};
